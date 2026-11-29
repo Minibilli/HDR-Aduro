@@ -1388,7 +1388,7 @@ window.__scanResult=(f,raw,err)=>{if(err){toast(err,true);return}if(raw==null)re
 let HOP=null;
 function renderHop(s){const h=s.hopper||{},box=$('hopHome');
  if(h.kg==null){box.hidden=true;return}box.hidden=false;HOP=h;
- const cap=+h.cap||13,kg=+h.kg,known=!!h.known;$('hopFull').textContent='Voll ('+t1(cap).replace(',0','')+' kg)';
+ const cap=+h.cap||10,kg=+h.kg,known=!!h.known;$('hopFull').textContent='Voll ('+t1(cap).replace(',0','')+' kg)';
  $('hopMark').style.left=Math.min(100,(+h.warn||0)/cap*100)+'%';
  if(!known){$('hopT').textContent='Pellets: Füllstand unbekannt – antippen';$('hopFill').style.width='0%';box.classList.remove('low');return}
  const pct=Math.max(0,Math.min(100,kg/cap*100));$('hopFill').style.width=pct+'%';
