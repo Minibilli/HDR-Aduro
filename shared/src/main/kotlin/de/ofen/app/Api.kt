@@ -57,7 +57,7 @@ object Api {
         "hopper" -> {
             val c = Stove.cfg()
             ok(JSONObject().put("kg", Stove.hopperRead(true).let { if (it.isNaN()) JSONObject.NULL else it })
-                .put("cap", c.optDouble("hopper_cap", 13.0)).put("warn", c.optDouble("hopper_warn", 3.0))
+                .put("cap", c.optDouble("hopper_cap", Stove.HOPPER_CAP)).put("warn", c.optDouble("hopper_warn", 3.0))
                 .put("notify", c.optBoolean("hopper_notify", true))
                 .put("auger", Stove.getKv(Nbe.FN_SETTINGS, "hopper.auger_capacity")["auger_capacity"] ?: ""))
         }

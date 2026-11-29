@@ -167,7 +167,7 @@ object Widgets {
         val h = s.optJSONObject("hopper")
         val kg = h?.optString("kg")?.toDoubleOrNull()
         if (h != null && kg != null && h.optBoolean("known")) {
-            val cap = h.optDouble("cap", 13.0).coerceAtLeast(1.0)
+            val cap = h.optDouble("cap", 10.0).coerceAtLeast(1.0)
             v.setViewVisibility(R.id.w_hop_box, View.VISIBLE)
             v.setProgressBar(R.id.w_hop, 100, (kg / cap * 100).toInt().coerceIn(0, 100), false)
             v.setTextViewText(R.id.w_hop_t, "Pellets ${t0(kg)} / ${t0(cap)} kg")

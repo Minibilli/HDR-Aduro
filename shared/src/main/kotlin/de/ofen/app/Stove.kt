@@ -1196,11 +1196,14 @@ object Stove {
         return v
     }
 
+    /** Behältergröße, wenn nichts eingestellt ist (Aduro H1: 10 kg) */
+    const val HOPPER_CAP = 10.0
+
     /** Füllstand im Ofen setzen (kg); absolut oder dazuzählen */
     fun hopperSet(kg: Double, add: Boolean): JSONObject {
         val cur = try { hopperRead(true) } catch (e: Exception) { Double.NaN }
         val base = if (add && !cur.isNaN() && cur > 0) cur else 0.0
-        val cap = cfg().optDouble("hopper_cap", 13.0)
+        val cap = cfg().optDouble("hopper_cap", HOPPER_CAP)
         val v = Math.round((base + kg).coerceIn(0.0, if (add) cap else 999.0)).toInt()
         set("hopper.content", v.toString())
         val back = hopperRead(true)
@@ -1213,7 +1216,7 @@ object Stove {
 
     private fun hopperCheck(s: JSONObject) {
         val c = cfg()
-        val cap = c.optDouble("hopper_cap", 13.0)
+        val cap = c.optDouble("hopper_cap", HOPPER_CAP)
         val warn = c.optDouble("hopper_warn", 3.0)
         val kg = hopperRead()
         val info = JSONObject().put("cap", cap).put("warn", warn)
