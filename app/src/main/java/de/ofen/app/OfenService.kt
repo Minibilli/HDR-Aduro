@@ -35,6 +35,24 @@ class OfenService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_FAN) {
+            // „Gebläse 15 min“ aus der Holz-Meldung (gekoppelt: über den Raspi, wenn der steuert)
+            Thread {
+                val msg = try {
+                    val m = Link.handle("manual", null).optJSONObject("data")
+                    if (m == null || m.isNull("fresh_air_bit")) "Kein Frischluftgebläse eingerichtet"
+                    else {
+                        val r = Link.handle("manual/switch", org.json.JSONObject().put("output", m.optInt("fresh_air_bit") + 1)
+                            .put("on", true).put("minutes", 15).toString())
+                        if (r.optBoolean("ok")) null else r.optString("error").ifBlank { "Fehler" }
+                    }
+                } catch (e: Exception) { e.message ?: "Fehler" }
+                Notifier.clear(this, Alerts.WOOD)
+                if (msg == null) Notifier.stateChange(this, "Frischluftgebläse läuft", "15 Minuten – danach geht es von selbst aus.")
+                else Notifier.stateChange(this, "Gebläse nicht gestartet", msg)
+            }.start()
+            return START_STICKY
+        }
         if (intent?.action == ACTION_SKIP_SHUTOFF) {
             // „Diesmal nicht abschalten“ in der Vorwarnung (gekoppelt: über den Raspi, wenn der steuert)
             Thread {
@@ -120,6 +138,7 @@ class OfenService : Service() {
     companion object {
         const val ACTION_QUIT = "de.ofen.app.QUIT"
         const val ACTION_SKIP_SHUTOFF = "de.ofen.app.SKIP_SHUTOFF"
+        const val ACTION_FAN = "de.ofen.app.FAN15"
 
         fun stop(ctx: Context) {
             try { ctx.stopService(Intent(ctx, OfenService::class.java)) } catch (e: Exception) { }

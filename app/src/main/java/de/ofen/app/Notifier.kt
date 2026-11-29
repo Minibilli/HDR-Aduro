@@ -79,7 +79,7 @@ object Notifier {
 
     fun alert(ctx: Context, id: Int, title: String, text: String) {
         if (!allowed(ctx)) return
-        val n = NotificationCompat.Builder(ctx, CH_WARN)
+        val b = NotificationCompat.Builder(ctx, CH_WARN)
             .setSmallIcon(R.drawable.ic_stat_flame)
             .setContentTitle("Ofen: $title")
             .setContentText(text)
@@ -87,7 +87,18 @@ object Notifier {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
             .setContentIntent(openApp(ctx))
-            .build()
+        // „Holz nachlegen“: Frischluftgebläse direkt aus der Meldung starten (auch auf der Uhr) –
+        // nur im Expertenmodus mit eingerichtetem Frischluftgebläse, wie in der App
+        if (id == Alerts.WOOD) try {
+            val c = Stove.cfg()
+            if (c.optBoolean("expert") && c.has("fresh_air_bit")) {
+                val fan = PendingIntent.getService(ctx, 3,
+                    Intent(ctx, OfenService::class.java).setAction(OfenService.ACTION_FAN),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                b.addAction(0, "Gebläse 15 min", fan)
+            }
+        } catch (e: Exception) { }
+        val n = b.build()
         try { NotificationManagerCompat.from(ctx).notify(id, n) } catch (e: SecurityException) { }
     }
 
