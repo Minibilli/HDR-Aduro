@@ -120,7 +120,18 @@ object Stove {
 
     private fun normSerial(s: String) = s.trim().trimStart('0').ifBlank { s.trim() }
 
-    /** Alle Öfen, die im WLAN auf den Rundruf antworten: Liste aus (IP, Seriennummer) */
+    /** Brauchbare IPv4-Adresse? (nicht leer, nicht 0.0.0.0, kein Rundruf) */
+    fun validIp(ip: String): Boolean {
+        val p = ip.trim().split(".")
+        if (p.size != 4) return false
+        val n = p.map { it.toIntOrNull() ?: return false }
+        if (n.any { it !in 0..255 }) return false
+        return n[0] != 0 && n[3] != 0 && n[3] != 255 && n[0] < 224
+    }
+
+    /** Alle Öfen, die im WLAN auf den Rundruf antworten: Liste aus (IP, Seriennummer).
+     *  Maßgeblich ist die Absenderadresse der Antwort; die IP im Inhalt nur, wenn die fehlt. Manche Öfen melden
+     *  dort „0.0.0.0“ (z. B. kurz nach dem Wiederverbinden mit dem WLAN) – das darf nie gespeichert werden. */
     fun scan(): List<Pair<String, String>> =
         Nbe.discoverAll(broadcastAddrs()).map { r ->
             var ip = r.address
@@ -128,10 +139,10 @@ object Stove {
             for ((k, v) in Nbe.kv(r.payload)) {
                 val kl = k.lowercase()
                 if (kl.contains("serial") && v.isNotBlank()) serial = normSerial(v)
-                if ((kl == "ip" || kl == "stoveip" || kl == "ip_address") && v.isNotBlank()) ip = v
+                if ((kl == "ip" || kl == "stoveip" || kl == "ip_address") && !validIp(ip) && validIp(v)) ip = v.trim()
             }
             ip to serial
-        }.filter { it.first.isNotBlank() }.distinctBy { it.first }
+        }.filter { validIp(it.first) }.distinctBy { it.first }
 
     /** „Ofen suchen“: gefundene Öfen auflisten (speichert nichts) */
     fun discover(): JSONObject {
@@ -174,15 +185,24 @@ object Stove {
     @Volatile private var lastRediscover = 0L
     private fun rediscover(): Boolean {
         val now = System.currentTimeMillis()
-        if (now - lastRediscover < 2 * 60_000L) return false
+        val c0 = cfg()
+        // Gespeicherte Adresse unbrauchbar (z. B. 0.0.0.0 aus einer früheren Version): letzte gute zurückholen
+        if (!validIp(c0.optString("ip")) && validIp(c0.optString("ip_old"))) {
+            c0.put("ip", c0.optString("ip_old")); saveCfg(c0); return true
+        }
+        // mit unbrauchbarer Adresse öfter suchen (alle 20 s statt alle 2 min)
+        val wait = if (validIp(c0.optString("ip"))) 2 * 60_000L else 20_000L
+        if (now - lastRediscover < wait) return false
         lastRediscover = now
         val c = cfg()
         val ser = normSerial(c.optString("serial"))
         if (ser.isBlank()) return false
         val hit = try { scan().firstOrNull { it.second == ser } } catch (e: Exception) { null } ?: return false
         val old = c.optString("ip")
-        if (hit.first == old) return false
-        c.put("ip", hit.first).put("ip_changed_at", now).put("ip_old", old); saveCfg(c)
+        if (hit.first == old || !validIp(hit.first)) return false
+        c.put("ip", hit.first).put("ip_changed_at", now)
+        if (validIp(old)) c.put("ip_old", old)
+        saveCfg(c)
         try {
             if (c.optBoolean("notify_state", true))
                 plat.notifyState("Ofen hat eine neue IP-Adresse", "$old → ${hit.first} – von der App automatisch übernommen.")
