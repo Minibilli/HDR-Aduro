@@ -246,6 +246,7 @@ body.noxp .xp{display:none!important}
 .duo.two .seg button{padding:7px 6px;font-size:14px}.seg button{padding:9px 6px}
 #pelletCard .step{margin-top:10px}#pelletCard .step button{width:44px;height:44px;flex:0 0 44px;font-size:22px}#pelletCard .step .v{font-size:28px}
 .hints{display:flex;gap:8px;margin:-4px 0 6px}.hint{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;font-weight:700;padding:7px 11px;border-radius:999px;background:color-mix(in srgb,var(--fire) 16%,var(--card));cursor:pointer}
+#substate{white-space:pre-line}
 .hint[hidden]{display:none}.hint.off{background:color-mix(in srgb,#8b5cf6 22%,var(--card));flex:0 0 auto}.hint.off.skip{opacity:.6;text-decoration:line-through}
 .zh{display:flex;align-items:center;gap:10px}.zh h2{margin:0 0 10px}.zh .qbtn{margin-top:-8px}
 .zpweek{margin-top:6px}.zpday{border-top:1px solid var(--line);padding:10px 0 4px}.zpday:first-child{border-top:0}
@@ -868,8 +869,13 @@ async function offline(e){
  if(n.route==='wlan'){setNet('bad','Keine Antwort');$('substate').textContent='Im Heim-WLAN, aber der Ofen meldet sich nicht. Ist er eingeschaltet?';$('vpnBox').hidden=true}
  else if(n.route==='vpn'){setNet('bad','VPN · keine Antwort');$('substate').textContent='VPN ist an, aber der Ofen antwortet nicht.';$('vpnMsg').textContent='Prüfe in der VPN-App, ob der Tunnel verbunden ist.';$('vpnBox').hidden=false}
  else if(n.route==='?'){setNet('bad','Keine Antwort');$('substate').textContent='Der Ofen antwortet gerade nicht – die App versucht es weiter.';$('vpnBox').hidden=true}
+ else if((n.wifi_ips||[]).length&&!n.vpn_if){setNet('bad','Anderes WLAN');$('substate').textContent='Das Handy ist in einem WLAN, aber nicht im Adressbereich des Ofens (Gast-WLAN? Ofen hat neue Adresse?). Die App sucht den Ofen im WLAN.';$('vpnBox').hidden=true}
  else{setNet('bad','Offline');$('substate').textContent='';$('vpnMsg').textContent='Du bist nicht im Heim-WLAN. Schalte das VPN ein – die App verbindet sich dann von selbst.';$('vpnBox').hidden=false}
+ if(n.route!=='?'&&window.Ofen)$('substate').textContent+=($('substate').textContent?'\n':'')+netDiag(n);
 }
+/* Verbindungsdiagnose: was sieht das Handy gerade? (für Screenshots bei Verbindungsproblemen) */
+function netDiag(n){const w=(n.wifi_ips||[]).join(', ');
+ return 'Handy-WLAN: '+(w||'keins')+' · Ofen: '+(n.stove_ip||'?')+(n.local_ip?' · Weg: '+n.local_ip:'')+(n.vpn_if?' · VPN an':'')}
 function schedule(ms){clearTimeout(nextT);nextT=setTimeout(()=>{if(!document.hidden)refresh();else schedule(ms)},ms)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 

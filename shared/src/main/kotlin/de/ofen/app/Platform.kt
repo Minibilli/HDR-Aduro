@@ -21,6 +21,8 @@ interface Platform {
     fun vpnActive(): Boolean
     /** Hängt das Gerät in einem lokalen Netz, das zur Ofen-IP passt (also zu Hause)? */
     fun onHomeNet(stoveIp: String): Boolean
+    /** IPv4-Adressen aller WLAN-Verbindungen des Geräts (für die Verbindungsdiagnose) */
+    fun wifiAddrs(): List<String> = emptyList()
     /** Socket fest ans WLAN binden, in dem die Zieladresse liegt – sonst schickt Android die Pakete
      *  evtl. über mobile Daten (z. B. Samsung „Zu mobilen Daten wechseln“ bei schwachem WLAN) */
     fun bindLocal(sock: java.net.DatagramSocket, target: String) {}

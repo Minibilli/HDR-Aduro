@@ -195,7 +195,9 @@ object Stove {
         val vpn = try { plat.vpnActive() } catch (e: Exception) { false }
         // Gerät hängt im lokalen Netz, dessen Adressbereich zum Ofen passt (also zu Hause)
         val homeWifi = ip.isNotBlank() && try { plat.onHomeNet(ip) } catch (e: Exception) { false }
-        val out = JSONObject().put("vpn_if", vpn).put("home_wifi", homeWifi)
+        val wifi = try { plat.wifiAddrs() } catch (e: Exception) { emptyList() }
+        val out = JSONObject().put("vpn_if", vpn).put("home_wifi", homeWifi).put("stove_ip", ip)
+            .put("wifi_ips", org.json.JSONArray(wifi))
         if (ip.isBlank()) return out.put("route", "none").put("local_ip", "")
         val local = try {
             DatagramSocket().use { s -> s.connect(InetAddress.getByName(ip), 1900); s.localAddress?.hostAddress ?: "" }

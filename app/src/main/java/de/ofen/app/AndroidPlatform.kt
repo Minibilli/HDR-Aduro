@@ -54,6 +54,18 @@ class AndroidPlatform private constructor(private val ctx: Context) : Platform {
         return false
     }
 
+    override fun wifiAddrs(): List<String> {
+        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        val out = mutableListOf<String>()
+        @Suppress("DEPRECATION")
+        for (n in cm.allNetworks) {
+            val caps = cm.getNetworkCapabilities(n) ?: continue
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) continue
+            cm.getLinkProperties(n)?.linkAddresses?.forEach { la -> if (la.address.address.size == 4) la.address.hostAddress?.let { out += it } }
+        }
+        return out
+    }
+
     override fun bindLocal(sock: java.net.DatagramSocket, target: String) {
         val cm = ctx.getSystemService(ConnectivityManager::class.java)
         val pre = target.split(".").take(3)
