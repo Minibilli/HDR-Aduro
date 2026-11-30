@@ -103,9 +103,19 @@ object Stove {
     /** Zeitpunkt des letzten Stoppbefehls der App – damit ein Stopp am Ofen davon unterschieden werden kann */
     @Volatile private var appStopAt = 0L
 
+    /** Grund für den nächsten Stoppbefehl (wird mit dem Zeitpunkt gespeichert, damit die Startseite zeigen kann,
+     *  wer den Ofen gestoppt hat) */
+    @Volatile private var stopWhy = ""
+
+    private fun stopBy(why: String) { stopWhy = why; set("misc.stop", "1") }
+
     fun set(path: String, value: String) {
         if (path == "misc.stop") appStopAt = System.currentTimeMillis()
         val r = call(Nbe.FN_SET, "$path=$value")
+        if (path == "misc.stop") try {
+            val c = cfg(); c.put("last_stop", JSONObject().put("at", System.currentTimeMillis()).put("why", stopWhy.ifBlank { "von Hand in der App" })); saveCfg(c)
+            stopWhy = ""
+        } catch (e: Exception) { }
         lastSet = JSONObject().put("status", r.status).put("payload", r.payload.take(120))
         if (r.status != 0) throw StoveError("Ofen hat '$path = $value' abgelehnt (Status ${r.status})")
     }
@@ -266,6 +276,7 @@ object Stove {
         // „Nur beobachten“ beim Zündprotokoll: die App greift nicht ein
         val act = Control.active() && !Recorder.observing()
         if (act) try { externalStopCheck(prevState, st) } catch (e: Exception) { }
+        try { stopInfo(s, prevState, st) } catch (e: Exception) { }
         haltCheck(s, act)
         try {
             shutoffCheck(s, act)
@@ -456,7 +467,7 @@ object Stove {
         if (t >= thr) {
             if (early.aboveSince == 0L) early.aboveSince = System.currentTimeMillis()
             if (System.currentTimeMillis() - early.aboveSince >= EARLY_HOLD_MS) {
-                set("misc.stop", "1")
+                stopBy("Pellets früher stoppen – Holz brennt")
                 early.stopped = true; early.aboveSince = 0
                 early.msg = "Pellets bei ${t.toInt()} °C Rauchgas von der App gestoppt"
                 saveEarly()
@@ -528,7 +539,7 @@ object Stove {
         if (!trigger) return
         val rt = roomAndTarget(s, c) ?: return
         if (rt.first < rt.second) return   // Wärmebedarf -> der Ofen darf selbst zünden
-        set("misc.stop", "1")
+        stopBy("Neustart nach dem Holz verhindert – Raum warm")
         c.put("warm_hold", JSONObject().put("since", System.currentTimeMillis()).put("room", rt.first).put("target", rt.second))
         saveCfg(c)
         plat.alert(Alerts.EARLY, "Fehlzündung verhindert",
@@ -735,7 +746,7 @@ object Stove {
             t >= target + TH_HYST && st in PELLET_RUN -> {
                 val ok = now - thermo.lastStart >= TH_MIN_RUN
                 if (ok) {
-                    set("misc.stop", "1"); thermo.lastStop = now
+                    stopBy("Raumsteuerung – Raum warm genug"); thermo.lastStop = now
                     info.put("msg", "Ofen gestoppt – Raum warm genug")
                 } else info.put("msg", "warm genug – Stopp um ${hhmm(thermo.lastStart + TH_MIN_RUN)} (Mindestlaufzeit)")
             }
@@ -743,7 +754,7 @@ object Stove {
             st in PELLET_RUN || st in setOf("2", "4", "32") -> info.put("msg", "heizt – stoppt ab ${"%.1f".format(target + TH_HYST)} °C")
             // „Warten“: Ofen ist bereit, brennt aber nicht – die App übernimmt Start und Stopp
             st == "0" && t >= target + TH_HYST -> {
-                set("misc.stop", "1") // brennt nicht -> keine Mindestlaufzeit, keine Pause nötig
+                stopBy("Raumsteuerung – Raum warm genug") // brennt nicht -> keine Mindestlaufzeit, keine Pause nötig
                 thermo.waitStartSent = 0
                 info.put("msg", "Ofen gestoppt – Raum warm genug (war in „Warten“)")
             }
@@ -836,6 +847,27 @@ object Stove {
     /** Stopp-Taste am Ofen (oder in der Aduro-App): Ofen meldet neu „Per Taste gestoppt“ (14), ohne dass die App
      *  in den letzten 5 min einen Stoppbefehl gesendet hat -> wie „Ausschalten“ behandeln. Stopps des Ofens selbst
      *  (Raumtemperatur erreicht -> „Warten“, Alarme) und das Ende des Holzbetriebs (Zustand 9) zählen nicht. */
+    /** Wer hat den Ofen gestoppt? Für „Per Taste gestoppt“ / „Durch Timer gestoppt“ auf der Startseite */
+    private fun stopInfo(s: JSONObject, prev: String?, st: String) {
+        val stopped = st in setOf("14", "23")
+        if (!stopped) { if (timeRaw("stopped_at") > 0) timeDel("stopped_at"); return }
+        val now = System.currentTimeMillis()
+        if (prev != null && prev !in setOf("14", "23")) timeSet("stopped_at", now)
+        val since = timeRaw("stopped_at")
+        val ls = cfg().optJSONObject("last_stop")
+        val at = ls?.optLong("at") ?: 0L
+        val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY)
+        val txt = when {
+            // App-Stopp passt zeitlich zum Wechsel auf „gestoppt“
+            at > 0 && since > 0 && at in (since - 5 * 60_000L)..(since + 60_000L) ->
+                "Gestoppt um ${fmt.format(java.util.Date(at))} durch die App: ${ls!!.optString("why")}"
+            since > 0 -> "Gestoppt um ${fmt.format(java.util.Date(since))} – nicht durch diese App (am Ofen, per Aduro-App oder von der Ofensteuerung selbst)"
+            at > 0 && now - at < 12 * 3600_000L -> "Zuletzt von der App gestoppt um ${fmt.format(java.util.Date(at))}: ${ls!!.optString("why")}"
+            else -> return
+        }
+        s.put("stop_info", txt)
+    }
+
     private fun externalStopCheck(prev: String?, st: String) {
         // 14 = „Per Taste gestoppt“ (23 = Timer zählt nicht); vorher heizend, „Warten“ oder „Fallschacht heiß“
         if (prev == null || st != "14" || (prev !in HALT_RUNNING && prev !in setOf("0", "11")) || early.stopped) return
@@ -858,7 +890,7 @@ object Stove {
         if (man.active || man.deadline.isNotEmpty()) try { manualAllOff() } catch (e: Exception) { }
         if (Control.isHolder()) valveRelease()
         haltLastStop = System.currentTimeMillis()
-        set("misc.stop", "1")
+        stopBy("Ofen aus")
     }
 
     fun resume() {
@@ -891,7 +923,7 @@ object Stove {
         } else if (st in HALT_RUNNING && now - haltLastStop > 2 * 60_000L) {
             // Stoppbefehl ist offenbar nicht angekommen -> noch einmal senden
             haltLastStop = now
-            try { set("misc.stop", "1") } catch (e: Exception) { }
+            try { stopBy("Ofen aus") } catch (e: Exception) { }
         }
         s.put("halted", true).put("halted_at", c.optLong("halted_at")).put("halted_ext", c.optBoolean("halted_ext"))
         return true
@@ -1187,7 +1219,7 @@ object Stove {
         val end = Zeitplan.letztesEnde(p, now) ?: return
         if (ms(end) <= timeRaw("sched_off_done")) return
         if (st in setOf("0", "2", "4", "5", "6", "32")) {
-            set("misc.stop", "1")
+            stopBy("Zeitplan – Zeitfenster zu Ende")
             if (notify) plat.notifyState("Zeitplan: Ofen aus", "Zeitfenster bis ${"%02d:%02d".format(end.hour, end.minute).replace("00:00", "24:00")} beendet.")
         }
         timeSet("sched_off_done", ms(end))
