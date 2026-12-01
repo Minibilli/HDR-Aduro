@@ -849,6 +849,24 @@ object Stove {
      *  (Raumtemperatur erreicht -> „Warten“, Alarme) und das Ende des Holzbetriebs (Zustand 9) zählen nicht. */
     /** Wer hat den Ofen gestoppt? Für „Per Taste gestoppt“ / „Durch Timer gestoppt“ auf der Startseite */
     private fun stopInfo(s: JSONObject, prev: String?, st: String) {
+        val c0 = cfg()
+        if (c0.optBoolean("halted")) {
+            // seit wann und warum „Ausgeschaltet“ – sonst rätselt man nach Stunden, woher das kommt
+            val ha = c0.optLong("halted_at")
+            if (ha > 0) {
+                val d = java.util.Date(ha)
+                val today = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.GERMANY).let { it.format(d) == it.format(java.util.Date()) }
+                val wann = java.text.SimpleDateFormat(if (today) "'heute' HH:mm" else "dd.MM. HH:mm", java.util.Locale.GERMANY).format(d)
+                val ls = c0.optJSONObject("last_stop")
+                val why = when {
+                    c0.optBoolean("halted_ext") -> "am Ofen gestoppt"
+                    ls != null && kotlin.math.abs(ls.optLong("at") - ha) < 2 * 60_000L -> ls.optString("why")
+                    else -> ""
+                }
+                s.put("stop_info", "Ausgeschaltet seit $wann" + (if (why.isNotBlank()) " ($why)" else "") + ".")
+            }
+            return
+        }
         val stopped = st in setOf("14", "23")
         if (!stopped) { if (timeRaw("stopped_at") > 0) timeDel("stopped_at"); return }
         val now = System.currentTimeMillis()
@@ -890,7 +908,7 @@ object Stove {
         if (man.active || man.deadline.isNotEmpty()) try { manualAllOff() } catch (e: Exception) { }
         if (Control.isHolder()) valveRelease()
         haltLastStop = System.currentTimeMillis()
-        stopBy("Ofen aus")
+        stopBy(stopWhy.ifBlank { "Ofen aus" })
     }
 
     fun resume() {
@@ -1063,6 +1081,7 @@ object Stove {
                     timeRaw("shutoff_skip") == dueMs -> timeSet("shutoff_done", dueMs)   // ausgelassen
                     halted() -> timeSet("shutoff_done", dueMs)                            // ist schon aus
                     else -> {
+                        stopWhy = "Abschaltzeit $hm"
                         halt()                               // wirft, wenn der Ofen nicht antwortet -> nächster Durchlauf versucht es erneut
                         timeSet("shutoff_done", dueMs)
                         s.put("halted", true).put("halted_at", System.currentTimeMillis())
