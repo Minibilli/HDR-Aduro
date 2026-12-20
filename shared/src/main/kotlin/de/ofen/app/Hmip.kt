@@ -187,6 +187,26 @@ object Hmip {
         state.optJSONObject("groups")?.let { groups ->
             for (k in groups.keys()) if (groups.getJSONObject(k).optString("type") == "HEATING") heating += groups.getJSONObject(k).optString("id")
         }
+        // Heizkörper-Stellantriebe (Ventilöffnung 0–1, z. B. HmIP-eTRV) je Raum einsammeln
+        val valves = HashMap<String, JSONArray>()
+        state.optJSONObject("devices")?.let { devices ->
+            for (k in devices.keys()) {
+                val d = devices.getJSONObject(k)
+                val chs = d.optJSONObject("functionalChannels") ?: continue
+                for (ck in chs.keys()) {
+                    val ch = chs.getJSONObject(ck)
+                    if (!ch.has("valvePosition") || ch.isNull("valvePosition")) continue
+                    val pos = ch.optDouble("valvePosition", Double.NaN)
+                    if (pos.isNaN()) continue
+                    val gs = ch.optJSONArray("groups") ?: JSONArray()
+                    val g = (0 until gs.length()).map { gs.optString(it) }.firstOrNull { it in heating } ?: continue
+                    valves.getOrPut(g) { JSONArray() }.put(JSONObject()
+                        .put("label", d.optString("label"))
+                        .put("pos", Math.round(pos.coerceIn(0.0, 1.0) * 100).toInt())
+                        .put("state", ch.optString("valveState")))
+                }
+            }
+        }
         state.optJSONObject("groups")?.let { groups ->
             val rooms = groups.keys().asSequence().map { groups.getJSONObject(it) }
                 .filter { it.optString("type") == "HEATING" && it.has("actualTemperature") && !it.isNull("actualTemperature") }
@@ -195,7 +215,8 @@ object Hmip {
                 .put("id", "g:" + g.optString("id")).put("label", g.optString("label")).put("kind", "Raum")
                 .put("temp", num(g, "actualTemperature")).put("hum", num(g, "humidity"))
                 .put("set", num(g, "setPointTemperature")).put("window", g.optString("windowState"))
-                .put("mode", g.optString("controlMode")))
+                .put("mode", g.optString("controlMode"))
+                .put("valves", valves[g.optString("id")] ?: JSONArray()))
         }
         state.optJSONObject("devices")?.let { devices ->
             val list = devices.keys().asSequence().map { devices.getJSONObject(it) }.sortedBy { it.optString("label") }

@@ -247,6 +247,7 @@ body.noxp .xp{display:none!important}
 #pelletCard .step{margin-top:10px}#pelletCard .step button{width:44px;height:44px;flex:0 0 44px;font-size:22px}#pelletCard .step .v{font-size:28px}
 .hints{display:flex;gap:8px;margin:-4px 0 6px}.hint{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;font-weight:700;padding:7px 11px;border-radius:999px;background:color-mix(in srgb,var(--fire) 16%,var(--card));cursor:pointer}
 #substate{white-space:pre-line}
+.vls{margin-top:8px;display:grid;gap:5px}.vl{display:grid;grid-template-columns:minmax(0,auto) 1fr auto;gap:6px;align-items:center;font-size:11.5px;color:var(--mute)}.vl span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:90px}.vl i{height:6px;border-radius:3px;background:var(--soft);overflow:hidden}.vl i b{display:block;height:100%;background:linear-gradient(90deg,#f59e0b,#ef4444)}.vl em{font-style:normal;min-width:34px;text-align:right}
 .hint[hidden]{display:none}.hint.off{background:color-mix(in srgb,#8b5cf6 22%,var(--card));flex:0 0 auto}.hint.off.skip{opacity:.6;text-decoration:line-through}
 .zh{display:flex;align-items:center;gap:10px}.zh h2{margin:0 0 10px}.zh .qbtn{margin-top:-8px}
 .zpweek{margin-top:6px}.zpday{border-top:1px solid var(--line);padding:10px 0 4px}.zpday:first-child{border-top:0}
@@ -565,7 +566,7 @@ body.hasbg .ctlbar{background:color-mix(in srgb,var(--card) var(--cardA,66%),tra
     <details id="h-hm"><summary>Homematic IP (optional)</summary><div>
       <ol><li><b>Einstellungen → Homematic IP</b>: Access-Point-ID (SGTIN, Aufkleber auf dem Access Point) eintragen oder scannen. PIN nur, wenn du in der Homematic-App eine festgelegt hast.</li>
       <li><b>Verbinden</b> tippen und innerhalb von 3 Minuten die <b>blaue Taste am Access Point</b> drücken.</li></ol>
-      <ul><li><b>Räume</b>: Temperaturen deiner Räume, auswählbar welche angezeigt werden.</li>
+      <ul><li><b>Räume</b>: Temperaturen deiner Räume, auswählbar welche angezeigt werden. Bei Räumen mit Heizkörper-Stellantrieb zeigt ein Balken, wie weit das Ventil offen ist (0 % = zu, 100 % = ganz auf; bei mehreren Heizkörpern je einer). „lernt“ = Stellantrieb kalibriert sich gerade.</li>
       <li><b>Ofen nach Raum steuern</b> (Experte): startet den Ofen 0,5 °C unter dem Ziel, stoppt ihn 0,5 °C darüber; mindestens 60 min Laufzeit und 30 min Pause. <b>Startet den Ofen selbsttätig.</b></li>
       <li><b>Heizkörper im Ofenraum schließen</b>: erst wenn der Ofen <b>sicher brennt</b> (Rauchgas 5 Minuten über 100 °C), stellt die App den Raum auf „manuell“ mit niedriger Temperatur. Ist der Ofen aus und das Rauchgas fast auf Raumtemperatur abgekühlt (höchstens 8 °C darüber, 5 Minuten lang), bekommt Homematic den Raum zurück – im Zustand von vorher, meist der Wochenplan. Ist der Ofen 30 min nicht erreichbar, gibt die App den Raum sicherheitshalber ebenfalls zurück.</li></ul></div></details>
     <details id="h-xpm"><summary>Expertenmodus</summary><div>
@@ -1191,6 +1192,10 @@ const ICO_FIRE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 3.
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const t1=v=>v==null||v===''||isNaN(+v)?'–':(+v).toFixed(1).replace('.',',');
 const ICO_WIN='<svg class="rw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M12 3v18M4 12h16"/></svg>';
+/* Öffnung der Heizkörperventile (Homematic-Stellantriebe) als kleine Balken je Raum */
+const VL_ERR={ADAPTION_IN_PROGRESS:'lernt',ADAPTION_DONE:'',ADJUSTMENT_TOO_BIG:'Fehler',ADJUSTMENT_TOO_SMALL:'Fehler',ERROR_POSITION:'Fehler',RUN_TO_START:'startet',TU_NOT_RESPONDING:'',STATE_NOT_AVAILABLE:'?'};
+function vlBars(v){if(!v||!v.length)return'';const one=v.length===1;
+ return '<div class="vls">'+v.map(x=>{const e=VL_ERR[x.state]||'';return `<div class="vl"><span>${one?'Ventil':esc(x.label)}</span><i><b style="width:${Math.max(0,Math.min(100,+x.pos||0))}%"></b></i><em>${e?esc(e):(+x.pos||0)+' %'}</em></div>`}).join('')+'</div>'}
 function renderRooms(s){const rs=s.rooms||[],th=s.thermo||{},conn=s.rooms!==undefined;setHm(conn);
  // Startseite: nur eine Zeile zur Raumsteuerung
  const vl=s.valve||{};if(vl.enabled&&hmOn||vl.closed){$('valveHome').hidden=false;$('valveHome').textContent='Heizkörper '+(vl.closed?'zu':'auf');$('valveHome').classList.toggle('cold',!!vl.closed)}else $('valveHome').hidden=true;
@@ -1200,7 +1205,7 @@ function renderRooms(s){const rs=s.rooms||[],th=s.thermo||{},conn=s.rooms!==unde
  if(th.enabled){$('thRoomN').textContent=th.label||'–';$('thMsg').textContent=th.msg||'';$('thTemp').textContent=t1(th.temp)+' °C';if(!thTimer){$('thTarget').textContent=t1(th.target)+' °C';if(th.target!=null)$('thT').value=th.target}}
  $('roomGrid').innerHTML=rs.map((r,i)=>`<div class="rt${r.ctrl?' ctrl':''}${rs.length%2&&i===rs.length-1?' wide':''}">${r.window==='OPEN'?ICO_WIN:''}
   <div class="rl">${esc(r.label)}</div><div class="rv">${t1(r.temp)}<small> °C</small></div>
-  <div class="rs">${r.hum!=null?'Feuchte '+Math.round(r.hum)+' %':''}${r.set!=null&&r.kind==='Raum'?'<br>Soll '+t1(r.set)+' °C':''}${r.window==='OPEN'?'<br>Fenster offen':''}</div></div>`).join('');
+  <div class="rs">${r.hum!=null?'Feuchte '+Math.round(r.hum)+' %':''}${r.set!=null&&r.kind==='Raum'?'<br>Soll '+t1(r.set)+' °C':''}${r.window==='OPEN'?'<br>Fenster offen':''}</div>${vlBars(r.valves)}</div>`).join('');
  const empty=!rs.length;$('roomsEmpty').hidden=!empty;$('roomsFoot').hidden=!conn;
  $('roomsEmptyT').textContent=conn?'Noch keine Räume ausgewählt. Unter Einstellungen → Homematic IP auswählen, was hier erscheinen soll.':'Verbinde die App mit deinem Homematic-IP-Access-Point, um hier Raumtemperaturen, Luftfeuchte und offene Fenster zu sehen.';
  document.querySelector('#roomsEmpty button').textContent=conn?'Räume auswählen':'Homematic einrichten';
