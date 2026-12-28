@@ -54,6 +54,10 @@ jobs:
           echo "gefunden: $JAR"
           cp "$JAR" hdr-aduro-home-raspi.jar
           cp raspi/install.sh hdr-aduro-home-install.sh
+          # Testbereich raspi: Installer lädt die JAR aus dem Test-Download statt aus der offiziellen Version
+          if [ "${GITHUB_REF}" = "refs/heads/raspi" ]; then
+            sed -i 's#releases/latest/download/#releases/download/raspi-test/#' hdr-aduro-home-install.sh
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -76,3 +80,19 @@ jobs:
             hdr-aduro-home-raspi.jar
             hdr-aduro-home-install.sh
           make_latest: true
+
+      # Test-Download für den Raspi aus dem Testbereich (ändert die offizielle Version nicht)
+      - name: Test-Download aktualisieren
+        if: github.ref == 'refs/heads/raspi'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: raspi-test
+          target_commitish: ${{ github.sha }}
+          name: "HDR Aduro – Testversion (Build ${{ github.run_number }})"
+          body: "Testversion aus dem Zweig raspi – nicht die offizielle Version. Raspberry Pi: hdr-aduro-home-install.sh herunterladen und mit bash ausführen. Inoffiziell – Nutzung auf eigene Gefahr."
+          prerelease: true
+          make_latest: false
+          files: |
+            HDR-Aduro.apk
+            hdr-aduro-home-raspi.jar
+            hdr-aduro-home-install.sh
