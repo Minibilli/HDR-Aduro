@@ -58,6 +58,9 @@ sudo chmod +x "$DIR/kiosk.sh"
 mkdir -p ~/.config/labwc
 touch ~/.config/labwc/autostart
 grep -q hdr-aduro-home ~/.config/labwc/autostart || echo "$DIR/kiosk.sh &" >> ~/.config/labwc/autostart
+# Eintrag im Startmenü („Zubehör → HDR Aduro“), um die Oberfläche nach Alt+F4 wieder zu öffnen
+mkdir -p ~/.local/share/applications
+printf '[Desktop Entry]\nName=HDR Aduro\nComment=Ofen-Oberfläche im Vollbild (Alt+F4 schließt)\nExec=%s/kiosk.sh\nIcon=applications-system\nType=Application\nCategories=Utility;\n' "$DIR" > ~/.local/share/applications/hdr-aduro.desktop
 # wayfire (ältere Bookworm-Installationen)
 if [ -f ~/.config/wayfire.ini ] && ! grep -q hdr-aduro-home ~/.config/wayfire.ini; then
   if grep -q '^\[autostart\]' ~/.config/wayfire.ini; then sed -i "/^\[autostart\]/a hdraduro = $DIR/kiosk.sh" ~/.config/wayfire.ini
