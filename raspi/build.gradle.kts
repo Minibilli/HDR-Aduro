@@ -21,6 +21,8 @@ application {
 // Dieselbe Oberfläche wie in der App
 tasks.processResources {
     from("../app/src/main/assets/index.html") { into("web") }
+    // Symbol für Browser-Verknüpfungen (Handy-Startbildschirm, Tablet, PC)
+    from("../app/src/main/res/mipmap-xxxhdpi/ic_launcher.png") { into("web"); rename { "icon-192.png" } }
 }
 
 // Eine einzige Datei für den Raspi: java -jar hdr-aduro-home-raspi.jar

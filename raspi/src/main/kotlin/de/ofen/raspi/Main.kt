@@ -34,10 +34,19 @@ fun main() {
     val page = Thread.currentThread().contextClassLoader.getResourceAsStream("web/index.html")?.readBytes()
         ?: error("web/index.html fehlt im Paket")
 
+    val icon = Thread.currentThread().contextClassLoader.getResourceAsStream("web/icon-192.png")?.readBytes()
+    // Beschreibung für „Zum Startbildschirm hinzufügen“: Name, Symbol, ohne Browserleiste (wo der Browser es erlaubt)
+    val manifest = """{"name":"HDR Aduro","short_name":"HDR Aduro","start_url":"/","scope":"/","display":"standalone",
+        |"background_color":"#0b1020","theme_color":"#0b1020",
+        |"icons":[{"src":"/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"}]}""".trimMargin().toByteArray()
+
     val server = HttpServer.create(InetSocketAddress(port), 0)
     server.executor = Executors.newFixedThreadPool(8)
     server.createContext("/") { ex ->
-        if (ex.requestURI.path == "/" || ex.requestURI.path == "/index.html") send(ex, 200, page, "text/html; charset=utf-8")
+        val p = ex.requestURI.path
+        if (p == "/" || p == "/index.html") send(ex, 200, page, "text/html; charset=utf-8")
+        else if ((p == "/icon-192.png" || p == "/favicon.ico" || p == "/apple-touch-icon.png") && icon != null) send(ex, 200, icon, "image/png")
+        else if (p == "/manifest.webmanifest") send(ex, 200, manifest, "application/manifest+json")
         else send(ex, 404, "nicht gefunden".toByteArray(), "text/plain; charset=utf-8")
     }
     server.createContext("/api/") { ex -> api(ex) }
