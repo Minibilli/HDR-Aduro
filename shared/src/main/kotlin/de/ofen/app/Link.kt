@@ -72,11 +72,12 @@ object Link {
         return u
     }
 
-    fun pair(url0: String, code: String) {
+    /** Rückgabe: true, wenn der Raspi die Einstellungen dieses Handys übernommen hat (erstes Handy) */
+    fun pair(url0: String, code: String): Boolean {
         val url = normUrl(url0)
         Control.beforePair()
         val r = call(url, null, "pair", JSONObject().put("code", code.trim()).put("name", Stove.platform.deviceName)
-            .put("id", Control.deviceId()).put("kind", "phone"))
+            .put("id", Control.deviceId()).put("kind", "phone").put("pack", Control.pack()))
         if (r.has("error")) throw StoveError(r.optString("error"))
         val d = r.optJSONObject("data") ?: throw StoveError("Unerwartete Antwort vom Raspi")
         synchronized(Stove) {
@@ -88,6 +89,7 @@ object Link {
         }
         // Erster Abgleich: Ofen-Zugang, Homematic und alle Einstellungen vom Raspi übernehmen
         tick()
+        return d.optBoolean("adopted")
     }
 
     fun unpair() {

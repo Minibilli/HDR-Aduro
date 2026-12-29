@@ -277,7 +277,18 @@ object Control {
         }
         newCode()
         event("info", "Neues Gerät gekoppelt", name)
-        return JSONObject().put("token", token).put("id", id).put("raspi_name", myName()).put("last_event", lastEventId())
+        // Erstes Handy bei einem frisch eingerichteten Raspi: dessen Einstellungen (Ausgänge, Zeitplan, Expertenmodus,
+        // Zugangsdaten …) auf den Raspi übernehmen – sonst würde das Handy beim Abgleich mit den leeren Raspi-Werten
+        // überschrieben. Nur einmal und nur, wenn der Raspi selbst steuert.
+        var adopted = false
+        val pk = b.optJSONObject("pack")
+        if (pk != null && b.optString("kind") == "phone" && raspi && ctl().optString("kind") == "raspi" && !Stove.cfg().optBoolean("phone_seeded")) {
+            applyPack(pk); remote = null
+            synchronized(Stove) { val c = Stove.cfg(); c.put("phone_seeded", true); Stove.saveCfg(c) }
+            adopted = true
+            event("info", "Einstellungen übernommen", "Vom Handy „$name“ auf den Raspi übernommen.")
+        }
+        return JSONObject().put("token", token).put("id", id).put("raspi_name", myName()).put("last_event", lastEventId()).put("adopted", adopted)
     }
 
     private fun removeClient(id: String) {
@@ -483,7 +494,7 @@ object Control {
             synchronized(Stove) { val c = Stove.cfg(); c.put("ctl_auto_back", b.optBoolean("on")); Stove.saveCfg(c) }
             linkInfo()
         }
-        "link/pair" -> { Link.pair(b.optString("url"), b.optString("code")); linkInfo() }
+        "link/pair" -> { val a = Link.pair(b.optString("url"), b.optString("code")); linkInfo().put("adopted", a) }
         "link/unpair" -> { Link.unpair(); linkInfo() }
         else -> throw StoveError("Unbekannt: $p")
     }

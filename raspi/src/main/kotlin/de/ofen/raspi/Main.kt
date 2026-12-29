@@ -20,9 +20,12 @@ import java.util.concurrent.Executors
  *
  * Umgebungsvariablen: OFEN_DATA (Ordner für config.json, Standard ~/.hdr-aduro), OFEN_PORT (Standard 8080)
  */
+private lateinit var dataDir: File
+
 fun main() {
     val dir = File(System.getenv("OFEN_DATA") ?: (System.getProperty("user.home") + "/.hdr-aduro"))
     val port = System.getenv("OFEN_PORT")?.toIntOrNull() ?: 8080
+    dataDir = dir
     Stove.init(RaspiPlatform(dir))
     Stove.appOn()   // der Raspi ist dafür da: Funktionen laufen immer
     Control.startRaspi()
@@ -83,12 +86,32 @@ private fun api(ex: HttpExchange) {
             val b = try { JSONObject(text?.ifBlank { "{}" } ?: "{}") } catch (e: Exception) { JSONObject() }
             return json(ex, 200, try { JSONObject().put("ok", true).put("data", Control.remote(path, b, client)) } catch (e: Exception) { JSONObject().put("error", e.message ?: "Fehler") })
         }
+        // Hintergrundbild des Raspi (für Touchscreen und Browser); das Bild verkleinert die Oberfläche vorher
+        if (path == "bg") return json(ex, 200, try { JSONObject().put("ok", true).put("data", background(text)) } catch (e: StoveError) { JSONObject().put("error", e.message) })
+        // Kiosk-Oberfläche schließen → Desktop des Raspi. Nur am Raspi selbst (Touchscreen), nie aus dem Netz.
+        if (path == "kiosk/exit") {
+            if (!local || !post) return json(ex, 403, JSONObject().put("error", "Nur am Raspi selbst"))
+            json(ex, 200, JSONObject().put("ok", true).put("data", JSONObject()))
+            Thread { Thread.sleep(400); try { ProcessBuilder("pkill", "-f", "--", "--kiosk").start() } catch (e: Exception) { } }.start()
+            return
+        }
         // Am Raspi nicht vorgesehen: Funktionen beenden, VPN-App, Handy-Bridge
         if (path == "app/quit") return json(ex, 200, JSONObject().put("error", "Am Raspi laufen die Funktionen immer."))
         json(ex, 200, Api.handle(path, text))
     } catch (e: Exception) {
         try { json(ex, 500, JSONObject().put("error", e.message ?: e.javaClass.simpleName)) } catch (x: Exception) { }
     }
+}
+
+/** GET: gespeichertes Bild (data-URL oder leer) · POST {img}: speichern, leer = entfernen */
+private fun background(text: String?): JSONObject {
+    val f = File(dataDir, "background.txt")
+    if (text == null) return JSONObject().put("img", if (f.isFile) f.readText() else "")
+    val img = (try { JSONObject(text.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }).optString("img")
+    if (img.isEmpty()) { f.delete(); return JSONObject().put("img", "") }
+    if (!img.startsWith("data:image/jpeg;base64,") || img.length > 3_000_000) throw StoveError("Bild ungültig oder zu groß")
+    val tmp = File(dataDir, "background.tmp"); tmp.writeText(img); tmp.renameTo(f)
+    return JSONObject().put("img", img)
 }
 
 /** Wie OfenService in der App: Ofen regelmäßig abfragen (Warnungen, Automatiken) */

@@ -27,7 +27,7 @@ Läuft als Dienst `hdr-aduro-home` (startet beim Booten und nach Abstürzen neu)
 
 Anzeigen und Bedienen geht auf allen Geräten gleichzeitig. Die **Automatiken** (Raumsteuerung, automatische Heizstufe, Pellets früher stoppen / Neustart, Heizkörper, Überwachung nach „Ausschalten“) laufen aber immer nur auf **einem** Gerät – dem mit der **Steuerung**. So können sich nie zwei Regler gegenseitig den Ofen starten und stoppen.
 
-**Koppeln:** Am Raspi unter *Einstellungen → Raspi & Handys* steht ein 6-stelliger Code. In der App auf dem Handy unter *Einstellungen → Raspi & Handys* die Adresse des Raspi und den Code eintragen. Das Handy übernimmt dabei Ofen-Zugang, Homematic und alle Einstellungen vom Raspi. Im Browser (PC, Tablet) einfach `http://<raspi>:8080` öffnen und den Code eingeben.
+**Koppeln:** Am Raspi unter *Einstellungen → Raspi & Handys* steht ein 6-stelliger Code. In der App auf dem Handy unter *Einstellungen → Raspi & Handys* die Adresse des Raspi und den Code eintragen. Das Handy übernimmt dabei Ofen-Zugang, Homematic und alle Einstellungen vom Raspi. Ausnahme: Das **erste** Handy an einem neu eingerichteten Raspi gibt seine Einstellungen (Ausgänge, Zeitplan, Expertenmodus, Zugangsdaten) an den Raspi weiter (neue App-Version nötig). Im Browser (PC, Tablet) einfach `http://<raspi>:8080` öffnen und den Code eingeben.
 
 **Normalbetrieb:** Der Raspi hat die Steuerung. Die App auf dem Handy zeigt dann einfach den Raspi an – gleiche Werte, gleiche Einstellungen. Meldungen des Raspi (z. B. „Holz nachlegen“, „Pellets nachfüllen“) kommen als Benachrichtigung aufs Handy.
 
@@ -54,3 +54,5 @@ java -jar raspi/build/libs/hdr-aduro-home-raspi.jar
 ```
 
 Der Kern (Ofen, Homematic, Steuerung) liegt in `shared/` und wird von App und Raspi gemeinsam genutzt.
+
+**Zum Desktop:** Am Touchscreen *Einstellungen → Zum Desktop* schließt das Vollbild (geht nur am Raspi selbst). Zurück über das Startmenü → Zubehör → HDR Aduro. Farben (hell/dunkel) und Hintergrundbild unter *Einstellungen → Darstellung*.
