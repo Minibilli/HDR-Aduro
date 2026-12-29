@@ -55,4 +55,4 @@ java -jar raspi/build/libs/hdr-aduro-home-raspi.jar
 
 Der Kern (Ofen, Homematic, Steuerung) liegt in `shared/` und wird von App und Raspi gemeinsam genutzt.
 
-**Zum Desktop:** Am Touchscreen *Einstellungen → Zum Desktop* schließt das Vollbild (geht nur am Raspi selbst). Zurück über das Startmenü → Zubehör → HDR Aduro. Farben (hell/dunkel) und Hintergrundbild unter *Einstellungen → Darstellung*.
+**Zum Desktop:** Am Touchscreen *Einstellungen → Zum Desktop* schließt das Vollbild (geht nur am Raspi selbst). Zurück über das Startmenü → Zubehör → HDR Aduro. Farben (hell/dunkel), Schriftgröße und Hintergrundbild unter *Einstellungen → Darstellung*.

@@ -6,7 +6,12 @@
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b1020" media="(prefers-color-scheme: dark)">
 <title>HDR Aduro</title>
-<script>try{const t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{const t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}
+/* Raspi-Touchscreen: Oberfläche größer darstellen (Einstellungen → Darstellung → Schriftgröße). Handy und andere Browser bleiben unverändert */
+const KIOSK=!window.Ofen&&['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+function uiZoom(){let z=1.4;try{z=+localStorage.getItem('uiZoom')||1.4}catch(e){}return z}
+function applyZoom(){if(KIOSK)document.documentElement.style.setProperty('--z',uiZoom())}
+applyZoom();</script>
 <style>
 :root{--bg:#f4f7fb;--card:#fff;--soft:#eef2f8;--ink:#0f172a;--mute:#64748b;--line:#e3e9f2;
 --fire:#ff6b35;--fire2:#ff3d68;--fresh:#0fb5a6;--fresh2:#22c7e8;--go:#10b981;--bad:#e11d48;--warn:#f59e0b;
@@ -16,6 +21,7 @@
 :root[data-theme=dark]{--bg:#0b1020;--card:#141a2e;--soft:#1c2340;--ink:#eef2ff;--mute:#94a3b8;--line:#252d4a;
 --heroOff:linear-gradient(135deg,#1a2342,#141c36);--shadow:0 6px 24px rgba(0,0,0,.35);color-scheme:dark}
 :root[data-theme=light]{color-scheme:light}
+html{zoom:var(--z,1)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Roboto,sans-serif;
 padding:calc(14px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom))}
@@ -166,7 +172,7 @@ input[type=range].lp{outline:3px solid color-mix(in srgb,var(--fire) 35%,transpa
 .help details.flash{animation:hflash 1.6s ease}@keyframes hflash{0%,60%{background:color-mix(in srgb,var(--fire) 14%,transparent)}100%{background:transparent}}
 .web .help .apponly{display:none}
 .welcome{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}.welcome[hidden]{display:none}
-.welcome .card{width:100%;max-width:520px;margin:0;border-radius:24px 24px 0 0;max-height:88vh;overflow:auto;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+.welcome .card{width:100%;max-width:520px;margin:0;border-radius:24px 24px 0 0;max-height:calc(88vh / var(--z,1));overflow:auto;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
 .settitle{display:flex;align-items:center;gap:6px;font-size:22px;font-weight:800;margin:0 0 14px;cursor:pointer}.settitle svg{width:24px;height:24px;color:var(--mute)}
 @keyframes inL{from{transform:translateX(40px);opacity:0}}@keyframes inR{from{transform:translateX(-40px);opacity:0}}
 section.inL{animation:inL .22s ease-out}section.inR{animation:inR .22s ease-out}
@@ -224,7 +230,7 @@ body.noxp .xp{display:none!important}
 .xpbadge{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.04em;padding:2px 7px;border-radius:6px;background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn);vertical-align:middle;margin-left:6px}
 #xpModal{position:fixed;inset:0;z-index:20;background:rgba(5,8,18,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:flex;align-items:flex-end;justify-content:center;padding:12px}
 #xpModal[hidden]{display:none}
-#xpModal .box{background:var(--card);color:var(--ink);border-radius:24px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:20px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 20px 60px rgba(0,0,0,.4)}
+#xpModal .box{background:var(--card);color:var(--ink);border-radius:24px;max-width:560px;width:100%;max-height:calc(92vh / var(--z,1));overflow:auto;padding:20px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 20px 60px rgba(0,0,0,.4)}
 #xpModal h3{margin:0 0 4px;font-size:20px}#xpModal h4{margin:16px 0 6px;font-size:15px}
 #xpModal p,#xpModal li{font-size:14px;line-height:1.45}#xpModal ul{padding-left:18px;margin:6px 0}
 #xpModal .ack{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;font-size:14px;font-weight:600;color:var(--ink)}
@@ -626,6 +632,11 @@ body.hasbg .ctlbar{background:color-mix(in srgb,var(--card) var(--cardA,66%),tra
     <h2>Farben</h2>
     <div class="seg" id="thSeg"><button data-t="auto" onclick="setTheme('auto')">Automatisch</button><button data-t="light" onclick="setTheme('light')">Hell</button><button data-t="dark" onclick="setTheme('dark')">Dunkel</button></div>
     <p class="mute">„Automatisch“ folgt der Einstellung des Geräts. Gilt nur für dieses Gerät.</p>
+  </div>
+  <div class="card" data-pg="look" id="zoomCard">
+    <h2>Schriftgröße</h2>
+    <div class="seg" id="zmSeg"><button data-z="1" onclick="setZoom(1)">Klein</button><button data-z="1.2" onclick="setZoom(1.2)">Mittel</button><button data-z="1.4" onclick="setZoom(1.4)">Groß</button><button data-z="1.6" onclick="setZoom(1.6)">Sehr groß</button></div>
+    <p class="mute">Gilt nur für diesen Touchscreen.</p>
   </div>
   <div class="card" data-pg="look">
     <h2>Hintergrundbild</h2>
@@ -1184,6 +1195,9 @@ function themeSel(){let t='auto';try{t=localStorage.getItem('theme')||'auto'}cat
 function setTheme(t){try{if(t==='auto')localStorage.removeItem('theme');else localStorage.setItem('theme',t)}catch(e){}
  if(t==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t;themeSel()}
 themeSel();
+function zoomSel(){$('zmSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('sel',+b.dataset.z===uiZoom()))}
+function setZoom(z){try{localStorage.setItem('uiZoom',z)}catch(e){}applyZoom();zoomSel()}
+if(KIOSK)zoomSel();else $('zoomCard').remove();
 
 /* Abschaltzeit */
 const SO_WD=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];let SO_MODE='off',SO_INFO={};
@@ -1324,7 +1338,6 @@ function pageList(){const L=PAGES.find(p=>p.id==='link');L.t=linkedUI()?'Raspi &
  const ps=PAGES.filter(p=>(XP||!p.xp)&&!(WEB&&p.app)&&!(p.kiosk&&!KIOSK)&&p.id!=='link');ps.splice(linkedUI()?1:ps.length,0,L);return ps}
 function buildMenu(){$('setMenu').innerHTML=pageList().map(p=>`<div class="mi" data-p="${p.id}"><div class="mic" style="background:${p.c}">${p.i}</div><div class="mt"><b>${p.t}</b><span>${esc(menuSub(p.id))}</span></div><div class="chev">›</div></div>`).join('');
  $('setMenu').querySelectorAll('.mi').forEach(m=>m.onclick=()=>openPage(m.dataset.p))}
-const KIOSK=WEB&&['localhost','127.0.0.1','[::1]'].includes(location.hostname);
 async function kioskExit(){if(!confirm('Vollbild schließen und zum Raspi-Desktop wechseln?\n\nDie Ofen-Steuerung läuft im Hintergrund weiter. Zurück über das Startmenü → Zubehör → HDR Aduro.'))return;
  try{await api('kiosk/exit',{});toast('Wird geschlossen …')}catch(e){toast(e.message,true)}}
 function openPage(id,dir){if(id==='kiosk'){kioskExit();return}setPage=id;const P=PAGES.find(p=>p.id===id);
