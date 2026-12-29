@@ -15,6 +15,8 @@ echo "== Pakete (Java, Chromium)"
 sudo apt-get update
 sudo apt-get install -y openjdk-17-jre-headless curl
 sudo apt-get install -y chromium-browser 2>/dev/null || sudo apt-get install -y chromium
+# Bildschirmtastatur für den Touchscreen (Raspberry Pi OS: squeekboard)
+sudo apt-get install -y squeekboard 2>/dev/null || true
 
 echo "== Programm nach $DIR"
 sudo mkdir -p "$DIR"
@@ -49,7 +51,7 @@ sudo tee "$DIR/kiosk.sh" >/dev/null <<EOF
 #!/bin/sh
 # wartet, bis der Dienst antwortet, dann Oberfläche im Vollbild
 until curl -s -o /dev/null http://localhost:8080/; do sleep 1; done
-exec $BROWSER --kiosk --noerrdialogs --disable-infobars --no-first-run --disable-session-crashed-bubble \\
+exec $BROWSER --kiosk --ozone-platform=wayland --enable-wayland-ime --wayland-text-input-version=3 --noerrdialogs --disable-infobars --no-first-run --disable-session-crashed-bubble \\
   --overscroll-history-navigation=0 --disable-pinch --check-for-update-interval=31536000 \\
   --password-store=basic http://localhost:8080/
 EOF
