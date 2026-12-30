@@ -11,6 +11,14 @@ DIR=/opt/hdr-aduro-home
 ME="$(id -un)"
 if [ "$ME" = "root" ]; then echo "Bitte ohne sudo starten: bash install.sh"; exit 1; fi
 
+# Homematic MuM steuert den Ofen bereits? Dann die Ofen-App nicht daneben starten (nie zwei Regler).
+if systemctl is-enabled --quiet homematic-mum 2>/dev/null || systemctl is-active --quiet homematic-mum 2>/dev/null; then
+  echo "Auf diesem Pi läuft Homematic MuM – die Ofen-App wird NICHT installiert (nie zwei Regler gleichzeitig)."
+  echo "Homematic MuM aktualisieren: bash ~/Downloads/homematic-mum-install.sh"
+  echo "Zurück zur Ofen-App:         bash ~/Downloads/homematic-mum-install.sh --zurueck"
+  exit 1
+fi
+
 echo "== Pakete (Java, Chromium)"
 sudo apt-get update
 sudo apt-get install -y openjdk-17-jre-headless curl
