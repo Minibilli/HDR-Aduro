@@ -320,14 +320,20 @@ body.hasbg .ctlbar{background:color-mix(in srgb,var(--card) var(--cardA,66%),tra
 .web #fnHead,.web .setupBtn,.web .setupBtn+p,.web .scan,.web #vpnApp,.web label:has(+#vpnApp),.web #vpnBox,.web #vpnHome{display:none!important}
 
 /* Bildschirmtastatur (nur am Raspi-Touchscreen) */
-#vkb{position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#1e2433;padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 18px rgba(0,0,0,.35);user-select:none;-webkit-user-select:none;touch-action:manipulation}
-#vkb .r{display:flex;gap:5px;margin:5px 0;justify-content:center}
-#vkb button{flex:1;max-width:64px;height:52px;border:0;border-radius:8px;background:#3a4256;color:#fff;font:600 20px system-ui,sans-serif;padding:0}
-#vkb button.w{max-width:none;flex:1.6;font-size:15px;background:#2b3243}
-#vkb button.sp{flex:5;max-width:none}
-#vkb button.ok{background:#16a34a}
-#vkb button.on{background:#f97316}
-#vkb button:active{filter:brightness(1.4)}
+#vkb{position:fixed;left:0;right:0;bottom:0;z-index:9999;background:var(--card);border-top:1px solid var(--line);padding:8px 8px 10px;box-shadow:0 -8px 24px rgba(0,0,0,.25);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#vkb .bar{display:flex;align-items:center;gap:8px;margin:0 2px 8px}
+#vkb .pv{flex:1;min-height:40px;display:flex;align-items:center;padding:0 12px;border-radius:10px;background:var(--soft);color:var(--ink);font:600 20px system-ui,sans-serif;overflow:hidden;white-space:nowrap}
+#vkb .pv.ph{color:var(--mute)}
+#vkb .g{display:grid;gap:6px}
+#vkb .g.t{grid-template-columns:repeat(11,1fr)}
+#vkb .g.n{grid-template-columns:repeat(4,1fr);max-width:420px;margin:0 auto}
+#vkb button{height:50px;border:0;border-radius:10px;background:var(--soft);color:var(--ink);font:600 20px system-ui,sans-serif;padding:0;box-shadow:0 1px 0 var(--line)}
+#vkb .g.n button{height:58px;font-size:24px}
+#vkb button.f{background:color-mix(in srgb,var(--mute) 22%,var(--soft));font-size:16px}
+#vkb button.on{background:#f97316;color:#fff}
+#vkb button.ok{background:#16a34a;color:#fff}
+#vkb .bar button{height:40px;padding:0 16px;font-size:16px}
+#vkb button:active{filter:brightness(1.25)}
 </style></head><body><div id="appBg" hidden></div>
 
 <header>
@@ -1539,34 +1545,57 @@ let t0='ofen';try{t0=localStorage.getItem('tab')||'ofen'}catch(e){}applyHm();tab
 buildNames();selChips();manRefresh();setInterval(()=>{if(!document.hidden)manRefresh()},1000);
 loadCfg(true).then(()=>{if(APPON)refresh()});
 
-/* Bildschirmtastatur am Raspi-Touchscreen: öffnet sich bei jedem Eingabefeld */
+/* Bildschirmtastatur am Raspi-Touchscreen: Text, Zahlen und Uhrzeiten */
 if(KIOSK)(function(){
- const L=[['1','2','3','4','5','6','7','8','9','0','ß'],['q','w','e','r','t','z','u','i','o','p','ü'],['a','s','d','f','g','h','j','k','l','ö','ä'],['⇧','y','x','c','v','b','n','m','.','-','⌫'],['123','@',':','/',' ','_','✓']],
-  N=[['7','8','9'],['4','5','6'],['1','2','3'],[',','0','⌫'],['-','.','✓']];
- let el=null,shift=false,num=false;const kb=document.createElement('div');kb.id='vkb';kb.hidden=true;document.body.appendChild(kb);
- function isText(e){if(!e)return false;if(e.tagName==='TEXTAREA')return true;if(e.tagName!=='INPUT')return false;
-  return ['text','password','number','email','url','search','tel',''].includes((e.getAttribute('type')||'').toLowerCase())}
- function draw(){const rows=num?N:L;kb.innerHTML=rows.map(r=>'<div class="r">'+r.map(k=>{
-   const c=k==='⇧'?('w'+(shift?' on':'')):k==='⌫'||k==='123'?'w':k===' '?'sp':k==='✓'?'w ok':'';
-   const t=k===' '?'':k==='123'?(num?'abc':'123'):(shift&&k.length===1?k.toUpperCase():k);
-   return '<button class="'+c+'" data-k="'+k+'">'+t+'</button>'}).join('')+'</div>').join('')}
- function put(t){if(!el)return;const v=el.value;let a,b;try{a=el.selectionStart;b=el.selectionEnd}catch(e){}
-  if(a==null){el.value=v+t}else{el.value=v.slice(0,a)+t+v.slice(b);try{el.setSelectionRange(a+t.length,a+t.length)}catch(e){}}
-  el.dispatchEvent(new Event('input',{bubbles:true}))}
- function back(){if(!el)return;const v=el.value;let a,b;try{a=el.selectionStart;b=el.selectionEnd}catch(e){}
-  if(a==null){el.value=v.slice(0,-1)}else if(a!==b){el.value=v.slice(0,a)+v.slice(b);try{el.setSelectionRange(a,a)}catch(e){}}
-  else if(a>0){el.value=v.slice(0,a-1)+v.slice(a);try{el.setSelectionRange(a-1,a-1)}catch(e){}}
-  el.dispatchEvent(new Event('input',{bubbles:true}))}
- function show(e){el=e;num=(e.getAttribute('type')||'')==='number'||e.inputMode==='numeric'||e.inputMode==='decimal';shift=false;draw();kb.hidden=false;
-  document.body.style.paddingBottom=kb.offsetHeight+'px';setTimeout(()=>e.scrollIntoView({block:'center',behavior:'smooth'}),50)}
+ // [Taste, Spalten, Klasse]
+ const T=[['1','2','3','4','5','6','7','8','9','0','ß'].map(k=>[k]),['q','w','e','r','t','z','u','i','o','p','ü'].map(k=>[k]),
+  ['a','s','d','f','g','h','j','k','l','ö','ä'].map(k=>[k]),[['⇧',2,'f'],['y'],['x'],['c'],['v'],['b'],['n'],['m'],['⌫',2,'f']],
+  [['123',2,'f'],['@'],['-'],['␣',4],['.'],['✓',2,'ok']]],
+  S=[['1','2','3','4','5','6','7','8','9','0'].map(k=>[k]).concat([['⌫',1,'f']]),['@','#','&','/','(',')','+','=','?','!','_'].map(k=>[k]),
+  [':',';',',','"','\'','*','%','€','<','>','~'].map(k=>[k]),[['abc',2,'f'],['␣',7],['✓',2,'ok']]],
+  N=[['7'],['8'],['9'],['⌫',1,'f'],['4'],['5'],['6'],['-',1,'f'],['1'],['2'],['3'],['.',1,'f'],['0',2],['✓',2,'ok']],
+  H=[['7'],['8'],['9'],['⌫',1,'f'],['4'],['5'],['6'],['C',1,'f'],['1'],['2'],['3'],['0'],['✓',4,'ok']];
+ let el=null,mode='t',shift=false,sym=false,tbuf='';
+ const kb=document.createElement('div');kb.id='vkb';kb.hidden=true;document.body.appendChild(kb);
+ const typ=e=>(e.getAttribute('type')||'text').toLowerCase();
+ function isField(e){if(!e)return false;if(e.tagName==='TEXTAREA')return true;if(e.tagName!=='INPUT')return false;
+  return ['text','password','number','email','url','search','tel','time'].includes(typ(e))}
+ const tfmt=()=>{const d=tbuf.padEnd(4,'–');return d.slice(0,2)+':'+d.slice(2)};
+ function preview(){const pv=kb.querySelector('.pv');if(!pv||!el)return;
+  if(mode==='h'){pv.textContent=tbuf?tfmt():(el.value||'--:--');pv.classList.toggle('ph',!tbuf);return}
+  const v=typ(el)==='password'?'•'.repeat(el.value.length):el.value;pv.textContent=v||el.placeholder||'';pv.classList.toggle('ph',!v)}
+ function draw(){const keys=mode==='n'?N:mode==='h'?H:(sym?S:T).flat();
+  kb.innerHTML='<div class="bar"><div class="pv"></div><button data-k="✕">Schließen</button></div><div class="g '+(mode==='t'?'t':'n')+'">'+
+   keys.map(([k,c,cl])=>{let t=k==='␣'?'Leerzeichen':k==='123'?'123':k;if(mode==='t'&&shift&&k.length===1)t=k.toUpperCase();
+    const on=k==='⇧'&&shift?' on':'';return '<button class="'+(cl||'')+on+'" data-k="'+esc(k)+'" style="grid-column:span '+(c||1)+'">'+esc(t)+'</button>'}).join('')+'</div>';
+  preview()}
+ const fire=()=>{el.dispatchEvent(new Event('input',{bubbles:true}))};
+ function put(t){const v=el.value;let a=null,b=null;try{a=el.selectionStart;b=el.selectionEnd}catch(e){}
+  if(a==null)el.value=v+t;else{el.value=v.slice(0,a)+t+v.slice(b);try{el.setSelectionRange(a+t.length,a+t.length)}catch(e){}}fire()}
+ function back(){const v=el.value;let a=null,b=null;try{a=el.selectionStart;b=el.selectionEnd}catch(e){}
+  if(a==null)el.value=v.slice(0,-1);else if(a!==b){el.value=v.slice(0,a)+v.slice(b);try{el.setSelectionRange(a,a)}catch(e){}}
+  else if(a>0){el.value=v.slice(0,a-1)+v.slice(a);try{el.setSelectionRange(a-1,a-1)}catch(e){}}fire()}
+ function timeDone(){if(tbuf.length>=3){const t=tbuf.padStart(4,'0'),h=Math.min(23,+t.slice(0,2)),m=Math.min(59,+t.slice(2));
+  el.value=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');fire()}}
+ function show(e){if(el===e&&!kb.hidden)return;el=e;const ty=typ(e);mode=ty==='time'?'h':(ty==='number'||e.inputMode==='numeric'||e.inputMode==='decimal')?'n':'t';
+  shift=false;sym=false;tbuf='';draw();kb.hidden=false;document.body.style.paddingBottom=kb.offsetHeight+'px';
+  setTimeout(()=>e.scrollIntoView({block:'center',behavior:'smooth'}),60)}
  function hide(){kb.hidden=true;document.body.style.paddingBottom='';if(el){const e=el;el=null;e.dispatchEvent(new Event('change',{bubbles:true}));e.blur()}}
- document.addEventListener('focusin',ev=>{if(isText(ev.target))show(ev.target)});
- document.addEventListener('pointerdown',ev=>{if(kb.hidden)return;if(kb.contains(ev.target)){ev.preventDefault();return}
-  if(!isText(ev.target))setTimeout(()=>{if(!isText(document.activeElement))hide()},0)},true);
- kb.addEventListener('pointerdown',ev=>{const b=ev.target.closest('button');if(!b)return;ev.preventDefault();const k=b.dataset.k;
-  if(k==='⇧'){shift=!shift;draw();return}if(k==='123'){num=!num;draw();return}if(k==='⌫'){back();return}
-  if(k==='✓'){const e=el;hide();if(e&&e.form)e.form.requestSubmit&&e.form.requestSubmit();return}
-  put(shift&&k.length===1?k.toUpperCase():k);if(shift){shift=false;draw()}});
+ // Uhrzeit-Felder öffnen am Touchscreen kein eigenes Auswahlfenster → selbst abfangen
+ document.addEventListener('pointerdown',ev=>{const t=ev.target;
+  if(kb.contains(t)){ev.preventDefault();return}
+  const f=t.closest&&t.closest('input,textarea');
+  if(f&&isField(f)){if(typ(f)==='time')ev.preventDefault();f.focus({preventScroll:true});show(f);return}
+  if(!kb.hidden)hide()},true);
+ document.addEventListener('focusin',ev=>{if(isField(ev.target))show(ev.target)});
+ kb.addEventListener('pointerdown',ev=>{const b=ev.target.closest('button');if(!b||!el)return;ev.preventDefault();const k=b.dataset.k;
+  if(k==='✕'){if(mode==='h')tbuf='';hide();return}
+  if(k==='✓'){if(mode==='h')timeDone();hide();return}
+  if(mode==='h'){if(k==='⌫')tbuf=tbuf.slice(0,-1);else if(k==='C')tbuf='';else if(tbuf.length<4)tbuf+=k;
+   if(tbuf.length===4){timeDone()}preview();return}
+  if(k==='⇧'){shift=!shift;draw();return}if(k==='123'){sym=true;draw();return}if(k==='abc'){sym=false;draw();return}
+  if(k==='⌫'){back();preview();return}
+  put(k==='␣'?' ':(shift&&k.length===1?k.toUpperCase():k));if(shift){shift=false;draw()}else preview()});
 })();
 /* Beim ersten Start: Sicherheitshinweis + Anleitung anbieten */
 try{if(!WEB&&!localStorage.getItem('helpSeen'))$('welcome').hidden=false}catch(e){}
